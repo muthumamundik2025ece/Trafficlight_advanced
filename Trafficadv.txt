@@ -1,0 +1,395 @@
+module trafficlight1(
+    input clk,
+    input reset,
+    input [3:0] north_density,
+    input [3:0] west_density,
+    input [3:0] south_density,
+    input [3:0] east_density,
+    input ped_north,
+    input ped_west,
+    input ped_south,
+    input ped_east,
+    output reg [2:0] north_light,
+    output reg [2:0] west_light,
+    output reg [2:0] south_light,
+    output reg [2:0] east_light,
+    output reg north_walk,
+    output reg west_walk,
+    output reg south_walk,
+    output reg east_walk
+);
+parameter [3:0]
+north         = 4'0b000,
+north_yellow  = 4'b0001,
+west          = 4'b0010,
+west_yellow   = 4'b0011,
+south         = 4'b0100,
+south_yellow  = 4'b0101,
+east          = 4'b0110,
+east_yellow   = 4'b0111,
+pedestrian_walk = 4'b1000;
+
+reg [3:0] state;
+reg [5:0] count;
+reg north_request;
+reg west_request;
+reg south_request;
+reg east_request;
+reg [5:0] north_green_time;
+reg [5:0] west_green_time;
+reg [5:0] south_green_time;
+reg [5:0] east_green_time;
+
+always @(*)
+begin
+
+    if(north_density <= 4'd3)
+        north_green_time = 6'd10;
+    else if(north_density <= 4'd7)
+        north_green_time = 6'd20;
+    else if(north_density <= 4'd11)
+        north_green_time = 6'd30;
+    else
+        north_green_time = 6'd40;
+
+    if(west_density <= 4'd3)
+        west_green_time = 6'd10;
+    else if(west_density <= 4'd7)
+        west_green_time = 6'd20;
+    else if(west_density <= 4'd11)
+        west_green_time = 6'd30;
+    else
+        west_green_time = 6'd40;
+
+    if(south_density <= 4'd3)
+        south_green_time = 6'd10;
+    else if(south_density <= 4'd7)
+        south_green_time = 6'd20;
+    else if(south_density <= 4'd11)
+        south_green_time = 6'd30;
+    else
+        south_green_time = 6'd40;
+
+    if(east_density <= 4'd3)
+        east_green_time = 6'd10;
+    else if(east_density <= 4'd7)
+        east_green_time = 6'd20;
+    else if(east_density <= 4'd11)
+        east_green_time = 6'd30;
+    else
+        east_green_time = 6'd40;
+
+end
+
+always @(posedge clk or posedge reset)
+begin
+    if(reset)
+    begin
+        north_request <= 1'b0;
+        west_request  <= 1'b0;
+        south_request <= 1'b0;
+        east_request  <= 1'b0;
+    end
+    else
+    begin
+        if(ped_north)
+            north_request <= 1'b1;
+
+        if(ped_west)
+            west_request <= 1'b1;
+
+        if(ped_south)
+            south_request <= 1'b1;
+
+        if(ped_east)
+            east_request <= 1'b1;
+            
+        if(state == north_pedestrian && count == 6'd30)
+            north_request <= 1'b0;
+
+        if(state == west_pedestrian && count == 6'd30)
+            west_request <= 1'b0;
+
+        if(state == south_pedestrian && count == 6'd30)
+            south_request <= 1'b0;
+
+        if(state == east_pedestrian && count == 6'd30)
+            east_request <= 1'b0;
+    end
+end
+
+always @(posedge clk or posedge reset)
+begin
+
+    if(reset)
+    begin
+        state <= north;
+        count <= 4'd0;
+    end
+
+    else
+    begin
+
+        case(state)
+
+        north:
+        begin
+            if(count == north_green_time)
+            begin
+                state <= north_yellow;
+                count <= 0;
+            end
+            else
+            begin
+                count <= count + 1;
+            end
+        end
+
+        north_yellow:
+            begin
+                if(count == 6'd3)
+                begin
+                    count <= 0;
+                    if(north_request)
+                        state <= north_pedestrian;
+                    else
+                        state <= west;
+                end
+                else
+                 begin
+                    count <= count + 1;
+                 end
+            end
+            
+        north_pedestrian:
+            begin
+                if(count == 6'd30)
+                begin
+                    state <= west;
+                    count <= 0;
+                end
+                else
+                begin
+                    count <= count + 1;
+                end
+        end
+
+        west:
+        begin
+            if(count == west_green_time)
+            begin
+                state <= west_yellow;
+                count <= 0;
+            end
+            else
+            begin
+                count <= count + 1;
+            end
+        end
+
+        west_yellow:
+         begin
+                if(count == 6'd3)
+                begin
+                    count <= 0;
+                    if(west_request)
+                        state <= west_pedestrian;
+                    else
+                        state <= south;
+                end
+                else
+                 begin
+                    count <= count + 1;
+                 end
+            end
+            
+        west_pedestrian:
+            begin
+                if(count == 6'd30)
+                begin
+                    state <= south;
+                    count <= 0;
+                end
+                else
+                begin
+                    count <= count + 1;
+                end
+        end
+
+        south:
+        begin
+            if(count == south_green_time)
+            begin
+                state <= south_yellow;
+                count <= 0;
+            end
+            else
+            begin
+                count <= count + 1;
+            end
+        end
+
+        south_yellow:
+            begin
+                if(count == 6'd3)
+                begin
+                    count <= 0;
+                    if(south_request)
+                        state <= south_pedestrian;
+                    else
+                        state <= east;
+                end
+                else
+                 begin
+                    count <= count + 1;
+                 end
+            end
+            
+        south_pedestrian:
+            begin
+                if(count == 6'd30)
+                begin
+                    state <= east;
+                    count <= 0;
+                end
+                else
+                begin
+                    count <= count + 1;
+            end
+        
+
+        east:
+        begin
+            if(count == east_green_time)
+            begin
+                state <= east_yellow;
+                count <= 0;
+            end
+            else
+            begin
+                count <= count + 1;
+            end
+        end
+
+        east_yellow:
+        begin
+                if(count == 6'd3)
+                begin
+                    count <= 0;
+                    if(east_request)
+                        state <= east_pedestrian;
+                    else
+                        state <= north;
+                end
+                else
+                 begin
+                    count <= count + 1;
+                 end
+        end
+        
+        east_pedestrian:
+            begin
+                if(count == 6'd30)
+                begin
+                    state <= north;
+                    count <= 0;
+                end
+                else
+                begin
+                    count <= count + 1;
+            end
+        
+        default:
+        begin
+            state <= north;
+            count <= 0;
+        end
+
+        endcase
+
+    end
+
+end
+
+always @(*)
+begin
+
+    north_light = 3'b100;
+    west_light  = 3'b100;
+    south_light = 3'b100;
+    east_light  = 3'b100;
+    north_walk = 1'b0;
+    west_walk  = 1'b0;
+    south_walk = 1'b0;
+    east_walk  = 1'b0;
+
+    case(state)
+
+        north:
+        begin
+            north_light = 3'b001;     
+        end
+
+        north_yellow:
+        begin
+            north_light = 3'b010;      
+        end
+
+        north_pedestrian:
+        begin
+            north_walk = 1'b1;         
+        end
+
+        west:
+        begin
+            west_light = 3'b001;
+        end
+
+        west_yellow:
+        begin
+            west_light = 3'b010;
+        end
+
+        west_pedestrian:
+        begin
+            west_walk = 1'b1;
+        end
+
+        south:
+        begin
+            south_light = 3'b001;
+        end
+
+        south_yellow:
+        begin
+            south_light = 3'b010;
+        end
+
+        south_pedestrian:
+        begin
+            south_walk = 1'b1;
+        end
+        
+        east:
+        begin
+            east_light = 3'b001;
+        end
+
+        east_yellow:
+        begin
+            east_light = 3'b010;
+        end
+
+        east_pedestrian:
+        begin
+            east_walk = 1'b1;
+        end
+        
+        default:
+        begin
+        end
+
+    endcase
+
+end
+endmodule
